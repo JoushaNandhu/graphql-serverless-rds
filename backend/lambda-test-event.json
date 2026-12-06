@@ -1,0 +1,8 @@
+{
+  "httpMethod": "POST",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": "{\"query\":\"{ projects { id name environment } }\"}",
+  "isBase64Encoded": false
+}

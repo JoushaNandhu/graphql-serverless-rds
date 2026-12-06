@@ -1,0 +1,98 @@
+{
+    "containerDefinitions":  [
+                                 {
+                                     "name":  "Main",
+                                     "image":  "782077129823.dkr.ecr.ap-south-1.amazonaws.com/grp-test-api-ap1-ecr-bk-01@sha256:fce3cbff00e7a73dbfbdeff7ff137ec16722ba2ad00717b3164c291e6d8de6d0",
+                                     "cpu":  1024,
+                                     "memory":  2048,
+                                     "memoryReservation":  1024,
+                                     "portMappings":  [
+                                                          {
+                                                              "containerPort":  4000,
+                                                              "hostPort":  4000,
+                                                              "protocol":  "tcp",
+                                                              "name":  "backend-port",
+                                                              "appProtocol":  "http"
+                                                          }
+                                                      ],
+                                     "essential":  true,
+                                     "environment":  [
+                                                         {
+                                                             "value":  "ap-south-1",
+                                                             "name":  "AWS_REGION"
+                                                         },
+                                                         {
+                                                             "value":  "database-1.clk6ai0q4kty.ap-south-1.rds.amazonaws.com",
+                                                             "name":  "DB_HOST"
+                                                         },
+                                                         {
+                                                             "value":  "5432",
+                                                             "name":  "DB_PORT"
+                                                         },
+                                                         {
+                                                             "value":  "postgres",
+                                                             "name":  "DB_NAME"
+                                                         },
+                                                         {
+                                                             "value":  "postgres",
+                                                             "name":  "DB_USER"
+                                                         },
+                                                         {
+                                                             "value":  "arn:aws:secretsmanager:ap-south-1:782077129823:secret:rds!db-727149c2-9696-4955-88cf-71c406149b25-nhjPMr",
+                                                             "name":  "DB_SECRET_ARN"
+                                                         }
+                                                     ],
+                                     "environmentFiles":  [
+
+                                                          ],
+                                     "mountPoints":  [
+
+                                                     ],
+                                     "volumesFrom":  [
+
+                                                     ],
+                                     "ulimits":  [
+
+                                                 ],
+                                     "logConfiguration":  {
+                                                              "logDriver":  "awslogs",
+                                                              "options":  {
+                                                                              "awslogs-group":  "/ecs/devops-assessment-backend",
+                                                                              "awslogs-create-group":  "true",
+                                                                              "awslogs-region":  "ap-south-1",
+                                                                              "awslogs-stream-prefix":  "ecs"
+                                                                          },
+                                                              "secretOptions":  [
+
+                                                                                ]
+                                                          },
+                                     "systemControls":  [
+
+                                                        ],
+                                     "command":  [
+                                                     "node",
+                                                     "db/migrate.mjs"
+                                                 ]
+                                 }
+                             ],
+    "family":  "devops-assessment-db-migration",
+    "taskRoleArn":  "arn:aws:iam::782077129823:role/devops-assessment-ecs-task-role",
+    "executionRoleArn":  "arn:aws:iam::782077129823:role/ecsTaskExecutionRole",
+    "networkMode":  "awsvpc",
+    "volumes":  [
+
+                ],
+    "placementConstraints":  [
+
+                             ],
+    "runtimePlatform":  {
+                            "cpuArchitecture":  "X86_64",
+                            "operatingSystemFamily":  "LINUX"
+                        },
+    "requiresCompatibilities":  [
+                                    "FARGATE"
+                                ],
+    "cpu":  "1024",
+    "memory":  "2048",
+    "enableFaultInjection":  false
+}

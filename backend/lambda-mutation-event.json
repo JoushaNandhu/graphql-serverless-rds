@@ -1,0 +1,8 @@
+{
+  "httpMethod": "POST",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": "{\"query\":\"mutation { createProject(input: { name: \\\"Lambda Mutation Test\\\", description: \\\"Testing AWS Lambda with RDS\\\", environment: \\\"testing\\\" }) { id name environment } }\"}",
+  "isBase64Encoded": false
+}

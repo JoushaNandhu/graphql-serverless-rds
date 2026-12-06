@@ -1,0 +1,74 @@
+{
+    "Comment":  "GraphQL Serverless RDS React Frontend",
+    "ViewerCertificate":  {
+                              "CloudFrontDefaultCertificate":  true
+                          },
+    "Enabled":  true,
+    "DefaultCacheBehavior":  {
+                                 "ForwardedValues":  {
+                                                         "Cookies":  {
+                                                                         "Forward":  "none"
+                                                                     },
+                                                         "QueryString":  false
+                                                     },
+                                 "MinTTL":  0,
+                                 "MaxTTL":  31536000,
+                                 "Compress":  true,
+                                 "ViewerProtocolPolicy":  "redirect-to-https",
+                                 "TargetOriginId":  "graphql-frontend-s3-origin",
+                                 "AllowedMethods":  {
+                                                        "Quantity":  2,
+                                                        "Items":  [
+                                                                      "GET",
+                                                                      "HEAD"
+                                                                  ],
+                                                        "CachedMethods":  {
+                                                                              "Quantity":  2,
+                                                                              "Items":  [
+                                                                                            "GET",
+                                                                                            "HEAD"
+                                                                                        ]
+                                                                          }
+                                                    },
+                                 "DefaultTTL":  86400
+                             },
+    "Restrictions":  {
+                         "GeoRestriction":  {
+                                                "Quantity":  0,
+                                                "RestrictionType":  "none"
+                                            }
+                     },
+    "PriceClass":  "PriceClass_100",
+    "CallerReference":  "graphql-frontend-20261206135747",
+    "DefaultRootObject":  "index.html",
+    "CustomErrorResponses":  {
+                                 "Quantity":  2,
+                                 "Items":  [
+                                               {
+                                                   "ResponsePagePath":  "/index.html",
+                                                   "ErrorCode":  403,
+                                                   "ErrorCachingMinTTL":  300,
+                                                   "ResponseCode":  "200"
+                                               },
+                                               {
+                                                   "ResponsePagePath":  "/index.html",
+                                                   "ErrorCode":  404,
+                                                   "ErrorCachingMinTTL":  300,
+                                                   "ResponseCode":  "200"
+                                               }
+                                           ]
+                             },
+    "Origins":  {
+                    "Quantity":  1,
+                    "Items":  [
+                                  {
+                                      "S3OriginConfig":  {
+                                                             "OriginAccessIdentity":  ""
+                                                         },
+                                      "OriginAccessControlId":  "ESUEQQKMXYB2D",
+                                      "Id":  "graphql-frontend-s3-origin",
+                                      "DomainName":  "graphql-serverless-rds-frontend-782077129823-7581.s3.ap-south-1.amazonaws.com"
+                                  }
+                              ]
+                }
+}

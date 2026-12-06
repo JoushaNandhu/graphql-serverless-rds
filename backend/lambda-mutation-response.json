@@ -1,0 +1,1 @@
+{"statusCode":200,"headers":{"Content-Type":"application/json","Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"Content-Type,Authorization,X-Request-Id","Access-Control-Allow-Methods":"GET,POST,OPTIONS"},"body":"{\"data\":{\"createProject\":{\"id\":\"97050b12-a015-4b38-be9c-c8b5fae7d146\",\"name\":\"Lambda Mutation Test\",\"environment\":\"testing\"}}}"}

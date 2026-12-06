@@ -1,0 +1,7 @@
+{
+  "Name": "graphql-frontend-oac",
+  "Description": "Private S3 access for GraphQL frontend",
+  "SigningProtocol": "sigv4",
+  "SigningBehavior": "always",
+  "OriginAccessControlOriginType": "s3"
+}

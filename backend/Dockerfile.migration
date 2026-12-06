@@ -1,0 +1,11 @@
+FROM node:20-alpine
+
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm ci --omit=dev && npm cache clean --force
+
+COPY db/schema.sql ./db/schema.sql
+COPY db/migrate.mjs ./db/migrate.mjs
+
+CMD ["node", "db/migrate.mjs"]
