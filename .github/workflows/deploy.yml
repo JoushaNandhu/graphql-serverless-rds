@@ -1,5 +1,4 @@
-
-name: Deploy GraphQL Backend to ECS
+name: Deploy GraphQL Backend to ECS and Lambda
 
 on:
   push:
@@ -21,6 +20,8 @@ env:
   ECS_SERVICE: devops-assessment-backend-service
   TASK_FAMILY: devops-assessment-backend
   CONTAINER_NAME: Main
+  LAMBDA_FUNCTION: devops-assessment-graphql-mutation
+  TASK_EVENTS_QUEUE_URL: https://sqs.ap-south-1.amazonaws.com/782077129823/graphql-task-events
 
 jobs:
   deploy:
@@ -31,25 +32,44 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # TEMPORARY: Diagnose GitHub OIDC claims
-      - name: Check GitHub OIDC claims
-        uses: actions/github-script@v7
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          script: |
-            const token = await core.getIDToken('sts.amazonaws.com');
-            const payload = JSON.parse(
-              Buffer.from(token.split('.')[1], 'base64url').toString()
-            );
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
 
-            core.info(`OIDC issuer: ${payload.iss}`);
-            core.info(`OIDC audience: ${payload.aud}`);
-            core.info(`OIDC subject: ${payload.sub}`);
+      - name: Build backend
+        working-directory: backend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Prepare Lambda package
+        working-directory: backend
+        run: |
+          npm prune --omit=dev
+          mkdir -p lambda-package
+          cp -r dist node_modules package.json lambda-package/
+          cd lambda-package
+          zip -qr ../lambda.zip .
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: arn:aws:iam::782077129823:role/GitHubActions-GraphQL-Deployment
           aws-region: ${{ env.AWS_REGION }}
+
+      - name: Update Lambda code
+        run: |
+          aws lambda update-function-code \
+            --function-name $LAMBDA_FUNCTION \
+            --zip-file fileb://backend/lambda.zip
+
+      - name: Wait for Lambda update
+        run: |
+          aws lambda wait function-updated \
+            --function-name $LAMBDA_FUNCTION
 
       - name: Login to Amazon ECR
         id: login-ecr
@@ -70,6 +90,20 @@ jobs:
           aws ecs describe-task-definition \
             --task-definition $TASK_FAMILY \
             --query taskDefinition > task-definition.json
+
+      - name: Add SQS queue environment variable
+        run: |
+          jq '
+            .containerDefinitions |= map(
+              if .name == env.CONTAINER_NAME then
+                .environment = (
+                  ((.environment // []) | map(select(.name != "TASK_EVENTS_QUEUE_URL")))
+                  + [{"name":"TASK_EVENTS_QUEUE_URL","value":env.TASK_EVENTS_QUEUE_URL}]
+                )
+              else . end
+            )
+          ' task-definition.json > task-definition-updated.json
+          mv task-definition-updated.json task-definition.json
 
       - name: Render new task definition
         id: task-def

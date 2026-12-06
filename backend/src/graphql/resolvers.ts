@@ -1,5 +1,6 @@
 import { PubSub, withFilter } from 'graphql-subscriptions';
 import { getRepository } from '../config/database.js';
+import { publishTaskEvent } from './taskEvents.js';
 import type {
   CreateProjectInput,
   CreateTaskInput,
@@ -18,6 +19,24 @@ interface TaskEventPayload {
     task: Task;
     timestamp: string;
   };
+}
+
+async function emitTaskEvent(
+  action: TaskEventPayload['taskChanged']['action'],
+  task: Task,
+): Promise<void> {
+  const payload: TaskEventPayload = {
+    taskChanged: {
+      action,
+      task,
+      timestamp: new Date().toISOString(),
+    },
+  };
+
+  await publishTaskEvent(
+    payload,
+    () => pubsub.publish(TASK_CHANGED_TOPIC, payload),
+  );
 }
 
 export const resolvers = {
@@ -64,25 +83,13 @@ export const resolvers = {
         throw new Error('Task title is required');
       }
       const task = await getRepository().createTask(args.input);
-      await pubsub.publish(TASK_CHANGED_TOPIC, {
-        taskChanged: {
-          action: 'CREATED',
-          task,
-          timestamp: new Date().toISOString(),
-        },
-      } satisfies TaskEventPayload);
+      await emitTaskEvent('CREATED', task);
       return task;
     },
     updateTask: async (_: unknown, args: { input: UpdateTaskInput }): Promise<Task | null> => {
       const updated = await getRepository().updateTask(args.input);
       if (updated) {
-        await pubsub.publish(TASK_CHANGED_TOPIC, {
-          taskChanged: {
-            action: 'UPDATED',
-            task: updated,
-            timestamp: new Date().toISOString(),
-          },
-        } satisfies TaskEventPayload);
+        await emitTaskEvent('UPDATED', updated);
       }
       return updated;
     },
@@ -90,13 +97,7 @@ export const resolvers = {
       const existing = (await getRepository().listTasks()).find((t) => t.id === args.id);
       const deleted = await getRepository().deleteTask(args.id);
       if (deleted && existing) {
-        await pubsub.publish(TASK_CHANGED_TOPIC, {
-          taskChanged: {
-            action: 'DELETED',
-            task: existing,
-            timestamp: new Date().toISOString(),
-          },
-        } satisfies TaskEventPayload);
+        await emitTaskEvent('DELETED', existing);
       }
       return deleted;
     },

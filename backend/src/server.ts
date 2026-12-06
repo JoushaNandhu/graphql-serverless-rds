@@ -11,6 +11,7 @@ import { config } from './config/env.js';
 import { getRepository } from './config/database.js';
 import { typeDefs } from './graphql/schema.js';
 import { resolvers } from './graphql/resolvers.js';
+import { startTaskEventConsumer } from './graphql/taskEventConsumer.js';
 
 export async function createGraphQLServer() {
   const app = express();
@@ -73,11 +74,13 @@ export async function createGraphQLServer() {
   return { app, httpServer, server };
 }
 
-// Start server only when executed directly
 const isMain = process.argv[1]?.endsWith('server.ts') || process.argv[1]?.endsWith('server.js');
+
 if (isMain) {
   createGraphQLServer()
-    .then(({ httpServer }) => {
+    .then(async ({ httpServer }) => {
+      const stopConsumer = await startTaskEventConsumer();
+
       httpServer.listen(config.port, () => {
         console.log(
           JSON.stringify({
@@ -87,9 +90,19 @@ if (isMain) {
             dbMode: getRepository().getMode(),
             graphqlEndpoint: `http://localhost:${config.port}/graphql`,
             wsEndpoint: `ws://localhost:${config.port}/graphql`,
+            sqsConsumer: Boolean(process.env.TASK_EVENTS_QUEUE_URL),
           }),
         );
       });
+
+      const shutdown = () => {
+        console.log('Shutting down GraphQL server...');
+        stopConsumer();
+        httpServer.close(() => process.exit(0));
+      };
+
+      process.once('SIGTERM', shutdown);
+      process.once('SIGINT', shutdown);
     })
     .catch((err) => {
       console.error('Failed to start GraphQL server:', err);
