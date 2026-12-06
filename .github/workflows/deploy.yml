@@ -1,4 +1,4 @@
-name: Deploy GraphQL Backend to ECS and Lambda
+﻿name: Deploy GraphQL Backend to ECS and Lambda
 
 on:
   push:
@@ -22,6 +22,8 @@ env:
   CONTAINER_NAME: Main
   LAMBDA_FUNCTION: devops-assessment-graphql-mutation
   TASK_EVENTS_QUEUE_URL: https://sqs.ap-south-1.amazonaws.com/782077129823/graphql-task-events
+  COGNITO_USER_POOL_ID: ap-south-1_WWBoi9edE
+  COGNITO_CLIENT_ID: 21j4f3fnp3ejbs0iv9ag1p25b1
 
 jobs:
   deploy:
@@ -91,14 +93,24 @@ jobs:
             --task-definition $TASK_FAMILY \
             --query taskDefinition > task-definition.json
 
-      - name: Add SQS queue environment variable
+      - name: Add application environment variables
         run: |
           jq '
             .containerDefinitions |= map(
               if .name == env.CONTAINER_NAME then
                 .environment = (
-                  ((.environment // []) | map(select(.name != "TASK_EVENTS_QUEUE_URL")))
-                  + [{"name":"TASK_EVENTS_QUEUE_URL","value":env.TASK_EVENTS_QUEUE_URL}]
+                  ((.environment // []) | map(
+                    select(
+                      .name != "TASK_EVENTS_QUEUE_URL" and
+                      .name != "COGNITO_USER_POOL_ID" and
+                      .name != "COGNITO_CLIENT_ID"
+                    )
+                  ))
+                  + [
+                    {"name":"TASK_EVENTS_QUEUE_URL","value":env.TASK_EVENTS_QUEUE_URL},
+                    {"name":"COGNITO_USER_POOL_ID","value":env.COGNITO_USER_POOL_ID},
+                    {"name":"COGNITO_CLIENT_ID","value":env.COGNITO_CLIENT_ID}
+                  ]
                 )
               else . end
             )
