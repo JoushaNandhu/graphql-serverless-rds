@@ -1,0 +1,20 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DeployAllGraphQLLambdas",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:UpdateFunctionCode",
+        "lambda:GetFunctionConfiguration",
+        "lambda:PublishVersion",
+        "lambda:InvokeFunction"
+      ],
+      "Resource": [
+        "arn:aws:lambda:ap-south-1:782077129823:function:devops-assessment-graphql-query",
+        "arn:aws:lambda:ap-south-1:782077129823:function:devops-assessment-graphql-mutation",
+        "arn:aws:lambda:ap-south-1:782077129823:function:devops-assessment-graphql-health"
+      ]
+    }
+  ]
+}
