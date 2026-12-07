@@ -50,8 +50,26 @@ export async function startTaskEventConsumer(): Promise<() => void> {
                 ReceiptHandle: message.ReceiptHandle,
               }),
             );
+
+            console.log(
+              JSON.stringify({
+                level: 'info',
+                message: 'Processed and deleted SQS task event',
+                messageId: message.MessageId,
+                action: payload.taskChanged.action,
+                taskId: payload.taskChanged.task.id,
+              }),
+            );
           } catch (error) {
-            console.error('Failed to process SQS task event:', error);
+            // Intentionally do not delete message so SQS retries up to maxReceiveCount and routes to DLQ.
+            console.error(
+              JSON.stringify({
+                level: 'error',
+                message: 'Failed to process SQS task event; leaving message for retry/DLQ',
+                messageId: message.MessageId,
+                error: error instanceof Error ? error.message : 'Unknown error',
+              }),
+            );
           }
         }
       } catch (error) {

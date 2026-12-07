@@ -20,7 +20,9 @@ env:
   ECS_SERVICE: devops-assessment-backend-service
   TASK_FAMILY: devops-assessment-backend
   CONTAINER_NAME: Main
-  LAMBDA_FUNCTION: devops-assessment-graphql-mutation
+  LAMBDA_QUERY_FUNCTION: devops-assessment-graphql-query
+  LAMBDA_MUTATION_FUNCTION: devops-assessment-graphql-mutation
+  LAMBDA_HEALTH_FUNCTION: devops-assessment-graphql-health
   TASK_EVENTS_QUEUE_URL: https://sqs.ap-south-1.amazonaws.com/782077129823/graphql-task-events
   COGNITO_USER_POOL_ID: ap-south-1_WWBoi9edE
   COGNITO_CLIENT_ID: 21j4f3fnp3ejbs0iv9ag1p25b1
@@ -41,10 +43,12 @@ jobs:
           cache: npm
           cache-dependency-path: backend/package-lock.json
 
-      - name: Build backend
+      - name: Install, lint, test, and build backend
         working-directory: backend
         run: |
           npm ci
+          npm run lint
+          npm test
           npm run build
 
       - name: Prepare Lambda package
@@ -62,16 +66,17 @@ jobs:
           role-to-assume: arn:aws:iam::782077129823:role/GitHubActions-GraphQL-Deployment
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: Update Lambda code
+      - name: Update all Lambda functions
         run: |
-          aws lambda update-function-code \
-            --function-name $LAMBDA_FUNCTION \
-            --zip-file fileb://backend/lambda.zip
-
-      - name: Wait for Lambda update
-        run: |
-          aws lambda wait function-updated \
-            --function-name $LAMBDA_FUNCTION
+          for fn in "$LAMBDA_QUERY_FUNCTION" "$LAMBDA_MUTATION_FUNCTION" "$LAMBDA_HEALTH_FUNCTION"; do
+            echo "Updating $fn..."
+            aws lambda update-function-code \
+              --function-name "$fn" \
+              --zip-file fileb://backend/lambda.zip \
+              --publish
+            aws lambda wait function-updated \
+              --function-name "$fn"
+          done
 
       - name: Login to Amazon ECR
         id: login-ecr
@@ -132,3 +137,16 @@ jobs:
           service: ${{ env.ECS_SERVICE }}
           cluster: ${{ env.ECS_CLUSTER }}
           wait-for-service-stability: true
+
+      - name: Verify ECS and Lambda deployment health
+        run: |
+          aws ecs describe-services \
+            --cluster "$ECS_CLUSTER" \
+            --services "$ECS_SERVICE" \
+            --query "services[0].{status:status,desired:desiredCount,running:runningCount}" \
+            --output table
+          aws lambda invoke \
+            --function-name "$LAMBDA_HEALTH_FUNCTION" \
+            --payload '{}' \
+            health-check-output.json
+          cat health-check-output.json

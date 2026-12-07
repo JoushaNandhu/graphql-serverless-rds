@@ -58,16 +58,15 @@ export function subscribeGraphQL<T>(
   onData: (data: T) => void,
   onError?: (err: unknown) => void,
 ): () => void {
-  // WebSocket subscriptions are not deployed yet.
   if (!GRAPHQL_WS_URL) return () => {};
 
   if (!wsClient) {
     wsClient = createClient({
-      url: async () => {
+      url: GRAPHQL_WS_URL,
+      connectionParams: async () => {
         const token = await getIdToken();
-        return token
-          ? `${GRAPHQL_WS_URL}?token=${encodeURIComponent(token)}`
-          : GRAPHQL_WS_URL;
+        if (!token) throw new Error('Please sign in to continue.');
+        return { authorization: `Bearer ${token}` };
       },
       retryAttempts: 5,
     });
@@ -78,6 +77,7 @@ export function subscribeGraphQL<T>(
     {
       next: (result) => {
         if (result.data) onData(result.data);
+        if (result.errors?.length) onError?.(result.errors);
       },
       error: (err) => onError?.(err),
       complete: () => {},

@@ -1,0 +1,187 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  GraphQL-Based Serverless Architecture with RDS Integration (ap-south-1).
+  Defines the API Gateway HTTP API, Cognito JWT Authorizer, Lambda functions
+  (query, mutation, health), and SQS task event queue + DLQ referencing the
+  existing VPC, RDS PostgreSQL, Secrets Manager, and Cognito resources.
+
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Default: vpc-00e0111c7bc80ae7a
+  PrivateSubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Default: subnet-057729ccd118e951a,subnet-022ee40367f336973
+  LambdaSecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+    Default: sg-0c17fba4f7d1b3041
+  CognitoUserPoolId:
+    Type: String
+    Default: ap-south-1_WWBoi9edE
+  CognitoClientId:
+    Type: String
+    Default: 21j4f3fnp3ejbs0iv9ag1p25b1
+  DbHost:
+    Type: String
+    Default: database-1.clk6ai0q4kty.ap-south-1.rds.amazonaws.com
+  DbPort:
+    Type: String
+    Default: '5432'
+  DbName:
+    Type: String
+    Default: postgres
+  DbSecretArn:
+    Type: String
+    Description: ARN of the AWS Secrets Manager secret storing RDS credentials
+  CorsAllowOrigin:
+    Type: String
+    Default: '*'
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Timeout: 30
+    MemorySize: 512
+    Architectures:
+      - x86_64
+    VpcConfig:
+      SubnetIds: !Ref PrivateSubnetIds
+      SecurityGroupIds:
+        - !Ref LambdaSecurityGroupId
+    Environment:
+      Variables:
+        NODE_ENV: production
+        USE_IN_MEMORY_DB: 'false'
+        DB_HOST: !Ref DbHost
+        DB_PORT: !Ref DbPort
+        DB_NAME: !Ref DbName
+        DB_SSL: 'true'
+        DB_SECRET_ARN: !Ref DbSecretArn
+        CORS_ORIGIN: !Ref CorsAllowOrigin
+
+Resources:
+  TaskEventsDeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: graphql-task-events-dlq
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+
+  TaskEventsQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: graphql-task-events
+      VisibilityTimeout: 60
+      ReceiveMessageWaitTimeSeconds: 20
+      MessageRetentionPeriod: 345600
+      SqsManagedSseEnabled: true
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt TaskEventsDeadLetterQueue.Arn
+        maxReceiveCount: 5
+
+  GraphQLHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      Name: devops-assessment-graphql-api
+      StageName: prod
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref CorsAllowOrigin
+        AllowMethods:
+          - GET
+          - POST
+          - OPTIONS
+        AllowHeaders:
+          - content-type
+          - authorization
+          - x-request-id
+        MaxAge: 300
+      Auth:
+        DefaultAuthorizer: CognitoJwtAuthorizer
+        Authorizers:
+          CognitoJwtAuthorizer:
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              issuer: !Sub https://cognito-idp.${AWS::Region}.amazonaws.com/${CognitoUserPoolId}
+              audience:
+                - !Ref CognitoClientId
+
+  GraphQLQueryFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: devops-assessment-graphql-query
+      CodeUri: ../backend/
+      Handler: dist/lambdas/queryHandler.handler
+      Policies:
+        - VPCAccessPolicy: {}
+        - Statement:
+            - Effect: Allow
+              Action:
+                - secretsmanager:GetSecretValue
+              Resource: !Ref DbSecretArn
+      Events:
+        QueryPost:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref GraphQLHttpApi
+            Path: /graphql/query
+            Method: POST
+
+  GraphQLMutationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: devops-assessment-graphql-mutation
+      CodeUri: ../backend/
+      Handler: dist/lambdas/mutationHandler.handler
+      Environment:
+        Variables:
+          TASK_EVENTS_QUEUE_URL: !Ref TaskEventsQueue
+      Policies:
+        - VPCAccessPolicy: {}
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt TaskEventsQueue.QueueName
+        - Statement:
+            - Effect: Allow
+              Action:
+                - secretsmanager:GetSecretValue
+              Resource: !Ref DbSecretArn
+      Events:
+        MutationPost:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref GraphQLHttpApi
+            Path: /graphql/mutation
+            Method: POST
+
+  GraphQLHealthFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: devops-assessment-graphql-health
+      CodeUri: ../backend/
+      Handler: dist/lambdas/healthHandler.handler
+      Policies:
+        - VPCAccessPolicy: {}
+        - Statement:
+            - Effect: Allow
+              Action:
+                - secretsmanager:GetSecretValue
+              Resource: !Ref DbSecretArn
+      Events:
+        HealthGet:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref GraphQLHttpApi
+            Path: /health
+            Method: GET
+
+Outputs:
+  ApiEndpoint:
+    Description: API Gateway HTTP API prod endpoint
+    Value: !Sub https://${GraphQLHttpApi}.execute-api.${AWS::Region}.amazonaws.com/prod
+  TaskEventsQueueUrl:
+    Description: SQS queue URL for GraphQL task events
+    Value: !Ref TaskEventsQueue
+  TaskEventsDlqArn:
+    Description: SQS Dead-Letter Queue ARN
+    Value: !GetAtt TaskEventsDeadLetterQueue.Arn

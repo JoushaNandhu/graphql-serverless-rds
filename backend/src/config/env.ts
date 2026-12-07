@@ -34,6 +34,6 @@ export const config: AppConfig = {
     ssl: process.env.DB_SSL === 'true',
     secretArn: process.env.DB_SECRET_ARN,
   },
-  awsRegion: process.env.AWS_REGION ?? 'us-east-1',
+  awsRegion: process.env.AWS_REGION ?? 'ap-south-1',
   graphqlInternalUrl: process.env.GRAPHQL_INTERNAL_URL ?? 'http://localhost:4000/graphql',
 };
